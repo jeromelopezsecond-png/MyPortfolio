@@ -108,85 +108,26 @@
     });
   }
 
-const form = document.getElementById("contact-form");
-const statusElement = form.querySelector(".status");
-
-form.addEventListener("submit", async function (event) {
-  event.preventDefault(); // Pinipigilan nito ang pag-reload ng page
-
-  // 1. Suriin kung kumpleto ang mga field (HTML5 Validation)
-  if (!form.checkValidity()) {
-    statusElement.textContent = "Please fill out all required fields correctly.";
-    statusElement.style.color = "#ff4d4d"; // Pula kung may kulang
-    return;
-  }
-
-  // 2. Ihanda ang data na ipapadala
-  const data = new FormData(event.target);
-  
-  // Palitan ang text ng button habang naglo-load
-  const button = form.querySelector(".btn");
-  const originalButtonText = button.textContent;
-  button.textContent = "Sending...";
-  button.disabled = true;
-
-  // 3. I-send ang data sa Formspree gamit ang Fetch API
-  try {
-    const response = await fetch(form.action, {
-      method: form.method,
-      body: data,
-      headers: {
-        'Accept': 'application/json'
-      }
-    });
-
-    if (response.ok) {
-      // SUCCESS: Maayos na naipadala
-      statusElement.textContent = "Thanks! Your message has been sent.";
-      statusElement.style.color = "#cbb279"; 
-      form.reset(); // Buburahin ang laman ng form inputs pagkatapos mag-send
-    } else {
-      // ERROR mula sa Formspree server
-      const responseData = await response.json();
-      if (responseData.hasOwnProperty('errors')) {
-        statusElement.textContent = responseData['errors'].map(error => error['message']).join(", ");
-      } else {
-        statusElement.textContent = "Oops! There was a problem submitting your form.";
-      }
-      statusElement.style.color = "#ff4d4d";
-    }
-  } catch (error) {
-    // NETWORK ERROR (Walang internet o block ang connection)
-    statusElement.textContent = "Oops! There was a problem connecting to the server.";
-    statusElement.style.color = "#ff4d4d";
-  } finally {
-    // Ibalik sa dati ang button matapos ang proseso
-    button.textContent = originalButtonText;
-    button.disabled = false;
-  }
-});
-
   function initForm() {
     const form = $('#contact-form');
     const status = $('.status', form);
+    const button = $('.btn', form);
+    const buttonText = button.textContent;
 
-    const EMAIL = 'jeromelopezsecond@gmail.com'; 
+    const setStatus = (text, color) => {
+      status.textContent = text;
+      status.style.color = color;
+    };
 
-    form.addEventListener('submit', (e) => {
+    const ERROR = '#c9776a';
+
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-
-      const f = new FormData(form);
-
-      const name = f.get('name').trim();
-      const email = f.get('email').trim();
-      const msg = f.get('message').trim();
 
       let ok = true;
 
       $$('input, textarea', form).forEach((el) => {
-        const bad =
-          !el.value.trim() ||
-          (el.type === 'email' && !/^\S+@\S+\.\S+$/.test(el.value));
+        const bad = !el.value.trim() || !el.checkValidity();
 
         el.setAttribute('aria-invalid', bad);
 
@@ -196,29 +137,40 @@ form.addEventListener("submit", async function (event) {
       });
 
       if (!ok) {
-        status.textContent =
-          'Fill in every field with a valid email address.';
-
-        status.style.color = '#c9776a';
+        setStatus('Fill in every field with a valid email address.', ERROR);
         return;
       }
 
-      const body = msg + '\n\nFrom: ' + name + ' (' + email + ')';
+      setStatus('', '');
+      button.textContent = 'Sending...';
+      button.disabled = true;
 
-      window.location.href =
-        'mailto:' +
-        EMAIL +
-        '?subject=' +
-        encodeURIComponent('Portfolio message from ' + name) +
-        '&body=' +
-        encodeURIComponent(body);
+      try {
+        const response = await fetch(form.action, {
+          method: 'POST',
+          body: new FormData(form),
+          headers: { Accept: 'application/json' }
+        });
 
-      status.textContent =
-        'Opening your email app to send the message.';
+        if (response.ok) {
+          setStatus('Thanks! Your message has been sent.', 'var(--gold)');
+          form.reset();
+        } else {
+          const data = await response.json().catch(() => ({}));
 
-      status.style.color = 'var(--gold)';
-
-      form.reset();
+          setStatus(
+            Array.isArray(data.errors) && data.errors.length
+              ? data.errors.map((error) => error.message).join(', ')
+              : 'Oops! There was a problem submitting your form.',
+            ERROR
+          );
+        }
+      } catch (error) {
+        setStatus('Oops! There was a problem connecting to the server.', ERROR);
+      } finally {
+        button.textContent = buttonText;
+        button.disabled = false;
+      }
     });
   }
 
